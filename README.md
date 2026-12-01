@@ -40,9 +40,11 @@ The workflow passes only if: the role is assumed, the allowed read succeeds, and
 - [x] Denied `ssm get-parameter` on `/lab/other/demo` failed with AccessDenied
 - [x] Denied `ec2 describe-instances` failed (UnauthorizedOperation)
 - [x] A real trust-policy failure was diagnosed and fixed ([docs/01, part A](docs/01-break-trust-policy.md))
-- [ ] Deliberate trust-policy break done ([docs/01, part B](docs/01-break-trust-policy.md)), real error pasted
+- [x] Deliberate trust-policy break done ([docs/01, part B](docs/01-break-trust-policy.md)), real error pasted
+- [x] Trust policy restored to `main` and workflow passes again after the break
+- [x] [Break and fix 2](docs/02-break-permissions.md) done, real errors pasted (narrow policy and over-broad policy)
 - [ ] [Break and fix 2](docs/02-break-permissions.md) done, real error pasted
-- [ ] `terraform destroy` run when finished (or deliberately kept)
+- [x] Lab deliberately kept running in the sandbox account (`terraform destroy` removes everything)
 
 ## Verified results (account ID redacted)
 
@@ -70,7 +72,7 @@ The first run failed with `Not authorized to perform sts:AssumeRoleWithWebIdenti
 ## Security notes
 
 - The `:sub` condition is what stops other repos from assuming the role. Never remove it.
-- Anyone who can push to the trusted branch can use the role. Protect the branch.
+- Anyone who can push to the trusted branch can use the role. Protect the branch. While the lab stays deployed, the role can only read `/lab/github-oidc/*` and holds no long-lived keys.
 - Keep `terraform.tfstate` and `terraform.tfvars` out of git (see `.gitignore`); commit `.terraform.lock.hcl`.
 - The thumbprint in `main.tf` is ignored by AWS for GitHub but included for provider compatibility.
 
