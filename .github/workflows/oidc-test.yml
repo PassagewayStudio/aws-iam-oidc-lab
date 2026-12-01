@@ -1,0 +1,50 @@
+name: oidc-test
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/oidc-test.yml"
+
+# id-token: write lets the job request a GitHub OIDC token. Nothing else is granted.
+permissions:
+  id-token: write
+  contents: read
+
+jobs:
+  assume-role:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Assume AWS role via OIDC (no stored keys)
+        uses: aws-actions/configure-aws-credentials@v6
+        with:
+          role-to-assume: ${{ vars.AWS_ROLE_ARN }}
+          aws-region: ${{ vars.AWS_REGION }}
+          role-session-name: gha-oidc-lab
+
+      - name: Who am I?
+        run: aws sts get-caller-identity
+
+      - name: Allowed call - read the demo parameter (must succeed)
+        run: aws ssm get-parameter --name /lab/github-oidc/demo --query Parameter.Value --output text
+
+      - name: Denied call - read a parameter outside the allowed path (must be AccessDenied)
+        run: |
+          set +e
+          out=$(aws ssm get-parameter --name /lab/other/demo 2>&1); rc=$?
+          set -e
+          echo "$out"
+          if [ $rc -eq 0 ]; then echo "::error::expected AccessDenied but the call succeeded"; exit 1; fi
+          echo "$out" | grep -qE "AccessDenied" || { echo "::error::failed, but not with AccessDenied"; exit 1; }
+          echo "Denied as expected."
+
+      - name: Denied call - an unrelated service (must be denied)
+        run: |
+          set +e
+          out=$(aws ec2 describe-instances 2>&1); rc=$?
+          set -e
+          echo "$out"
+          if [ $rc -eq 0 ]; then echo "::error::expected a denial but the call succeeded"; exit 1; fi
+          echo "$out" | grep -qE "(AccessDenied|UnauthorizedOperation)" || { echo "::error::failed, but not with a denial"; exit 1; }
+          echo "Denied as expected."

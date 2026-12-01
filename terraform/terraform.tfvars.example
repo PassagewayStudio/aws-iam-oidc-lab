@@ -1,0 +1,6 @@
+# Copy to terraform.tfvars (gitignored) and adjust. All of these have defaults.
+aws_region           = "us-east-1"
+github_owner         = "PassagewayStudio"
+github_repo          = "aws-iam-oidc-lab"
+github_branch        = "main"
+create_oidc_provider = true
