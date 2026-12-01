@@ -16,7 +16,12 @@ locals {
 
   # The "sub" claim GitHub puts in the token for a workflow run on a branch.
   # The trust policy below accepts ONLY this exact value.
-  github_subject = "repo:${var.github_owner}/${var.github_repo}:ref:refs/heads/${var.github_branch}"
+  github_use_ids = var.github_owner_id != null && var.github_repo_id != null
+  github_subject = (
+    local.github_use_ids
+    ? "repo:${var.github_owner}@${var.github_owner_id}/${var.github_repo}@${var.github_repo_id}:ref:refs/heads/${var.github_branch}"
+    : "repo:${var.github_owner}/${var.github_repo}:ref:refs/heads/${var.github_branch}"
+  )
 
   # The role may read parameters under this path and nothing else.
   allowed_param_path = "/lab/github-oidc"

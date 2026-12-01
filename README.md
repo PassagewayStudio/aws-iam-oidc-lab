@@ -2,7 +2,7 @@
 
 A GitHub Actions workflow gets temporary AWS credentials by presenting a GitHub OIDC token. No AWS access keys are stored in GitHub. The IAM role trusts exactly one repo and branch and can read exactly one SSM Parameter Store path.
 
-**Status:** written, not yet verified. No `terraform plan/apply` and no AWS calls were run while authoring this. Tick the checklist below only as you actually do each step.
+**Status:** applied and verified on a real AWS account (see "Verified results"). The deliberate break-and-fix exercises are still being done; tick the checklist below only as you actually do each step.
 
 ## What it builds
 
@@ -34,14 +34,38 @@ The workflow passes only if: the role is assumed, the allowed read succeeds, and
 
 ## Verification checklist (done = all ticked)
 
-- [ ] `terraform apply` succeeded
-- [ ] Workflow assumed the role; `aws sts get-caller-identity` shows `assumed-role/lab-gha-oidc-demo`
-- [ ] Allowed `ssm get-parameter` succeeded
-- [ ] Denied `ssm get-parameter` on `/lab/other/demo` failed with AccessDenied
-- [ ] Denied `ec2 describe-instances` failed
-- [ ] [Break and fix 1](docs/01-break-trust-policy.md) done, real error pasted
+- [x] `terraform apply` succeeded
+- [x] Workflow assumed the role; `aws sts get-caller-identity` shows `assumed-role/lab-gha-oidc-demo`
+- [x] Allowed `ssm get-parameter` succeeded
+- [x] Denied `ssm get-parameter` on `/lab/other/demo` failed with AccessDenied
+- [x] Denied `ec2 describe-instances` failed (UnauthorizedOperation)
+- [x] A real trust-policy failure was diagnosed and fixed ([docs/01, part A](docs/01-break-trust-policy.md))
+- [ ] Deliberate trust-policy break done ([docs/01, part B](docs/01-break-trust-policy.md)), real error pasted
 - [ ] [Break and fix 2](docs/02-break-permissions.md) done, real error pasted
 - [ ] `terraform destroy` run when finished (or deliberately kept)
+
+## Verified results (account ID redacted)
+
+```
+aws sts get-caller-identity
+  "Arn": "arn:aws:sts::<ACCOUNT_ID>:assumed-role/lab-gha-oidc-demo/gha-oidc-lab"
+
+aws ssm get-parameter --name /lab/github-oidc/demo
+  Hello from the allowed path. If the workflow printed this, the role works.
+
+aws ssm get-parameter --name /lab/other/demo
+  AccessDeniedException ... not authorized to perform: ssm:GetParameter on resource:
+  arn:aws:ssm:us-east-1:<ACCOUNT_ID>:parameter/lab/other/demo
+  because no identity-based policy allows the ssm:GetParameter action
+
+aws ec2 describe-instances
+  UnauthorizedOperation ... not authorized to perform: ec2:DescribeInstances
+  because no identity-based policy allows the ec2:DescribeInstances action
+```
+
+## What broke
+
+The first run failed with `Not authorized to perform sts:AssumeRoleWithWebIdentity`. GitHub's token `sub` claim included numeric owner and repo IDs (`repo:OWNER@ID/REPO@ID:ref:...`), while the trust policy expected the classic `repo:OWNER/REPO:ref:...`. A debug step that printed the token's claims showed the mismatch, and adding the IDs to the trust policy fixed it. Details: [docs/01](docs/01-break-trust-policy.md).
 
 ## Security notes
 

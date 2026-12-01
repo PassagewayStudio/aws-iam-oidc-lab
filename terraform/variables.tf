@@ -16,6 +16,18 @@ variable "github_repo" {
   default     = "aws-iam-oidc-lab"
 }
 
+variable "github_owner_id" {
+  description = "Numeric GitHub owner ID, for the ID-style token subject."
+  type        = string
+  default     = null
+}
+
+variable "github_repo_id" {
+  description = "Numeric GitHub repository ID, for the ID-style token subject."
+  type        = string
+  default     = null
+}
+
 variable "github_branch" {
   description = "The one branch allowed to assume the role. Pushes to this branch can use the role, so protect it."
   type        = string
